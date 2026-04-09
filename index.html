@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Samodyscyplina</title>
+  <meta name="theme-color" content="#d4a853"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Dyscyplina"/>
+  <link rel="manifest" id="manifest-placeholder"/>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:#0c0c10;color:#f0ede6;font-family:Georgia,serif;min-height:100vh;overscroll-behavior:none;}
+    input,button{font-family:Georgia,serif;}
+    input::placeholder{color:#2a2a45;}
+    input:focus{outline:none;}
+    button:active{opacity:0.75;}
+    #root{max-width:440px;margin:0 auto;padding-bottom:30px;}
+    .tab-bar{display:flex;gap:3px;background:#14141a;border-radius:12px;padding:4px;}
+    .tab-btn{flex:1;padding:7px 2px;border:none;border-radius:8px;font-size:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;transition:all .2s;}
+    .tab-btn span.icon{font-size:14px;}
+    .task-row{background:#16161c;border-radius:12px;padding:10px 11px;margin-bottom:7px;display:flex;align-items:center;gap:9px;}
+    .task-action-btn{width:44px;height:44px;border-radius:10px;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+    .task-name{font-size:13px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .task-pts{font-size:11px;margin-top:1px;}
+    .streak-badge{display:flex;align-items:center;gap:2px;border-radius:20px;padding:2px 7px;font-size:11px;font-weight:bold;flex-shrink:0;border:1px solid;}
+    .edit-btn{padding:5px 8px;border:none;border-radius:7px;background:#1e1e26;color:#555;font-size:12px;cursor:pointer;}
+    .del-btn{padding:5px 8px;border:none;border-radius:7px;background:#1f0d0d;color:#744;font-size:12px;cursor:pointer;}
+    .add-btn{width:100%;padding:11px;margin-top:4px;border:2px dashed #2a2a35;border-radius:12px;background:transparent;color:#444;font-size:13px;cursor:pointer;}
+    .shop-row{background:#16161c;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:10px;}
+    .hist-row{background:#16161c;border-radius:10px;padding:10px 14px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:flex-end;justify-content:center;z-index:100;}
+    .modal-box{background:#16161c;border-radius:20px 20px 0 0;padding:24px 20px 44px;width:100%;max-width:440px;}
+    .modal-input{width:100%;padding:12px 14px;background:#0c0c10;border:1px solid #2a2a35;border-radius:10px;color:#f0ede6;font-size:14px;}
+    .emoji-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;background:#0c0c10;border-radius:12px;padding:10px;max-height:120px;overflow-y:auto;}
+    .emoji-btn{font-size:20px;padding:5px 7px;background:transparent;border:none;cursor:pointer;border-radius:6px;}
+    .level-bar-wrap{height:6px;background:#0c0c10;border-radius:3px;overflow:hidden;}
+    .level-bar-fill{height:100%;border-radius:3px;transition:width .6s ease;}
+    .levelup-overlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.75);flex-direction:column;gap:12px;}
+    .flash-msg{min-height:24px;text-align:center;margin-top:6px;font-size:13px;font-weight:bold;}
+    .progress-bar-bg{height:4px;background:#0c0c10;border-radius:2px;overflow:hidden;margin-top:5px;}
+    .progress-bar-fill{height:100%;border-radius:2px;transition:width .4s;}
+    .section-label{font-size:10px;color:#444;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px;}
+    svg circle{transition:stroke-dashoffset .1s;}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+// ── inline manifest for PWA ──
+const manifestData = {
+  name:"Samodyscyplina",short_name:"Dyscyplina",start_url:"./",display:"standalone",
+  background_color:"#0c0c10",theme_color:"#d4a853",
+  icons:[{src:"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="#0c0c10"/><text y=".9em" font-size="80" x="10">🏆</text></svg>'),sizes:"any",type:"image/svg+xml"}]
+};
+const blob = new Blob([JSON.stringify(manifestData)],{type:"application/json"});
+document.getElementById("manifest-placeholder").href = URL.createObjectURL(blob);
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+
+<script type="text/babel">
+const {useState,useEffect,useRef} = React;
+
+const LEVELS=[
+  {min:0,   name:"Noob",          emoji:"🥚", color:"#666"},
+  {min:20,  name:"Początkujący",  emoji:"🌱", color:"#5a8"},
+  {min:50,  name:"Amator",        emoji:"🔰", color:"#6ab"},
+  {min:100, name:"Uczeń",         emoji:"📖", color:"#58c"},
+  {min:175, name:"Wojownik",      emoji:"⚔️",  color:"#a65"},
+  {min:275, name:"Weteran",       emoji:"🛡️",  color:"#c84"},
+  {min:400, name:"Mistrz",        emoji:"🏅", color:"#da3"},
+  {min:550, name:"Ekspert",       emoji:"💎", color:"#4cf"},
+  {min:725, name:"Legenda",       emoji:"🌟", color:"#f90"},
+  {min:900, name:"Żelazna Wola",  emoji:"🔱", color:"#f44"},
+  {min:1000,name:"Bóg Dyscypliny",emoji:"👑", color:"#ffd700"},
+];
+const getLevel = te => [...LEVELS].reverse().find(l=>te>=l.min)||LEVELS[0];
+const getNext  = te => LEVELS.find(l=>l.min>te)||null;
+
+const DEFAULT_TASKS=[
+  {id:1, name:"5 min czytania",                     points:1,emoji:"📚"},
+  {id:2, name:"5 min nauki",                         points:1,emoji:"🎓"},
+  {id:3, name:"Posprzątanie pokoju",                 points:3,emoji:"🧹"},
+  {id:4, name:"Położenie się do łóżka przed 21:30",  points:1,emoji:"🛏️"},
+  {id:5, name:"Pościelenie łóżka (z rana)",          points:1,emoji:"🌅"},
+  {id:6, name:"Umycie zębów",                        points:1,emoji:"🦷"},
+  {id:7, name:"Odkurzenie domu",                     points:2,emoji:"🌀"},
+  {id:8, name:"Wyniesienie śmieci",                  points:1,emoji:"🗑️"},
+  {id:9, name:"Duolingo",                            points:1,emoji:"🦜"},
+  {id:10,name:"Reklamy do sklepu (10 min)",          points:1,emoji:"🏪"},
+];
+const DEFAULT_PENALTIES=[
+  {id:1,name:"Pójście do łóżka po 23:00",          points:2,emoji:"🌙"},
+  {id:2,name:"Nie posprzątanie pokoju w weekend",   points:2,emoji:"😓"},
+  {id:3,name:"Niezaplanowany fastfood",             points:5,emoji:"🍔"},
+  {id:4,name:"Nie trzymanie michy",                 points:1,emoji:"🍕"},
+];
+const DEFAULT_SHOP=[
+  {id:1,name:"Kawa",           cost:1, emoji:"☕"},
+  {id:2,name:"Dzik",           cost:3, emoji:"🐗"},
+  {id:3,name:"Godzina grania", cost:5, emoji:"🎮"},
+  {id:4,name:"Wyjście na dwór",cost:5, emoji:"🌳"},
+  {id:5,name:"Nocka",          cost:25,emoji:"🌃"},
+];
+const EMOJIS=["📚","🎓","🧹","🛏️","🌅","🦷","🌀","🗑️","🦜","🏪","💪","🎯","🧘","🏃","💧","🥗","📝","🎵","☕","🎮","🌳","🐗","🌃","🏆","⭐","❤️","🔥","✅","😴","🍔","🌙","😓","🍕","🎁","💰","🧠","🫀","🪄"];
+
+function load(k,d){try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):d;}catch{return d;}}
+function save(k,v){localStorage.setItem(k,JSON.stringify(v));}
+function todayStr(){return new Date().toDateString();}
+
+function StreakBadge({n}){
+  if(!n||n<1)return null;
+  const fire=n>=7?"🔥":n>=3?"✨":"⚡";
+  const bg=n>=7?"#3a1500":n>=3?"#1a2a00":"#1a1a00";
+  const border=n>=7?"#f63":n>=3?"#8c4":"#aa3";
+  const color=n>=7?"#f63":n>=3?"#8c4":"#cc6";
+  return <span className="streak-badge" style={{background:bg,borderColor:border,color}}>{fire}{n}</span>;
+}
+
+function TaskRow({item,streak,color,onAction,onEdit,onDelete,sign}){
+  return(
+    <div className="task-row">
+      <button className="task-action-btn" onClick={onAction}
+        style={{border:`2px solid ${color}33`,background:`${color}11`}}>
+        {item.emoji}
+      </button>
+      <div style={{flex:1,minWidth:0}}>
+        <div className="task-name">{item.name}</div>
+        <div className="task-pts" style={{color}}>{sign}{item.points} pkt</div>
+      </div>
+      <StreakBadge n={streak}/>
+      <div style={{display:"flex",gap:4}}>
+        <button className="edit-btn" onClick={onEdit}>✏️</button>
+        <button className="del-btn" onClick={onDelete}>✕</button>
+      </div>
+    </div>
+  );
+}
+
+function App(){
+  const [pts,   setPts]   = useState(()=>load("pts5",0));
+  const [total, setTotal] = useState(()=>load("te5",0));
+  const [tasks, setTasks] = useState(()=>load("t5",DEFAULT_TASKS));
+  const [pens,  setPens]  = useState(()=>load("p5",DEFAULT_PENALTIES));
+  const [shop,  setShop]  = useState(()=>load("s5",DEFAULT_SHOP));
+  const [hist,  setHist]  = useState(()=>load("h5",[]));
+  const [streaks,setStreaks]=useState(()=>load("sk5",{}));
+  const [tab,   setTab]   = useState("today");
+  const [flash, setFlash] = useState(null);
+  const [lvlUp, setLvlUp] = useState(null);
+  const [modal, setModal] = useState(null);
+  const [form,  setForm]  = useState({name:"",points:"",emoji:"⭐"});
+  const [epick, setEpick] = useState(false);
+  const [timerTask,setTimerTask]=useState(null);
+  const [timerOn,  setTimerOn  ]=useState(false);
+  const [timerMs,  setTimerMs  ]=useState(0);
+  const TMAX=5*60*1000;
+  const ref=useRef(null);
+
+  useEffect(()=>save("pts5",pts),[pts]);
+  useEffect(()=>save("te5",total),[total]);
+  useEffect(()=>save("t5",tasks),[tasks]);
+  useEffect(()=>save("p5",pens),[pens]);
+  useEffect(()=>save("s5",shop),[shop]);
+  useEffect(()=>save("h5",hist),[hist]);
+  useEffect(()=>save("sk5",streaks),[streaks]);
+
+  useEffect(()=>{
+    if(timerOn){
+      ref.current=setInterval(()=>{
+        setTimerMs(prev=>{
+          if(prev+100>=TMAX){
+            clearInterval(ref.current);
+            setTimerOn(false);
+            if(timerTask){const t=timerTask;setTimerTask(null);setTimerMs(0);earnTask(t);}
+            return 0;
+          }
+          return prev+100;
+        });
+      },100);
+    }else clearInterval(ref.current);
+    return()=>clearInterval(ref.current);
+  },[timerOn,timerTask]);
+
+  function flash_(type){setFlash(type);setTimeout(()=>setFlash(null),1500);}
+
+  function addHist(text,pts,type){
+    const now=new Date();
+    setHist(h=>[{text,pts,type,
+      time:now.toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"}),
+      date:now.toLocaleDateString("pl-PL")},...h.slice(0,49)]);
+  }
+
+  function earnTask(task){
+    const prevLvl=getLevel(total);
+    setPts(p=>p+task.points);
+    setTotal(te=>{
+      const next=te+task.points;
+      const newLvl=getLevel(next);
+      if(newLvl.name!==prevLvl.name){setLvlUp(newLvl);setTimeout(()=>setLvlUp(null),3000);}
+      return next;
+    });
+    setStreaks(prev=>{
+      const s=prev[task.id]||{count:0,lastDate:null};
+      const td=todayStr();
+      let c;
+      if(s.lastDate===td){c=s.count;}
+      else{const yd=new Date();yd.setDate(yd.getDate()-1);c=s.lastDate===yd.toDateString()?s.count+1:1;}
+      return{...prev,[task.id]:{count:c,lastDate:td}};
+    });
+    addHist(task.name,task.points,"earn");
+    flash_("earn");
+  }
+
+  function handleTask(task){
+    const needTimer=task.name.toLowerCase().includes("min czytania")||task.name.toLowerCase().includes("min nauki");
+    if(needTimer){setTimerTask(task);setTimerMs(0);setTimerOn(false);}
+    else earnTask(task);
+  }
+
+  function handlePen(p){
+    setPts(prev=>Math.max(0,prev-p.points));
+    addHist(p.name,-p.points,"lose");
+    flash_("lose");
+  }
+
+  function handleBuy(item){
+    if(pts<item.cost){flash_("error");return;}
+    setPts(p=>p-item.cost);
+    addHist(item.name,-item.cost,"buy");
+    flash_("buy");
+  }
+
+  function openModal(type,editing=null){
+    setForm(editing?{name:editing.name,points:editing.points??editing.cost,emoji:editing.emoji}:{name:"",points:"",emoji:"⭐"});
+    setModal({type,editing});
+    setEpick(false);
+  }
+
+  function saveModal(){
+    if(!form.name||!form.points)return;
+    const p=Number(form.points);
+    const{type,editing}=modal;
+    const upd=arr=>arr.map(x=>x.id===editing?.id?{...x,name:form.name,points:p,cost:p,emoji:form.emoji}:x);
+    const add=(arr,ex)=>[...arr,{id:Date.now(),name:form.name,points:p,cost:p,emoji:form.emoji,...ex}];
+    if(type==="task")    setTasks(editing?upd:a=>add(a));
+    if(type==="penalty") setPens( editing?upd:a=>add(a));
+    if(type==="shop")    setShop( editing?upd:a=>add(a));
+    setModal(null);
+  }
+
+  function del(type,id){
+    if(type==="task")    setTasks(a=>a.filter(x=>x.id!==id));
+    if(type==="penalty") setPens( a=>a.filter(x=>x.id!==id));
+    if(type==="shop")    setShop( a=>a.filter(x=>x.id!==id));
+  }
+
+  const curLvl=getLevel(total);
+  const nxtLvl=getNext(total);
+  const lvlProg=nxtLvl?(total-curLvl.min)/(nxtLvl.min-curLvl.min):1;
+  const timerProg=timerMs/TMAX;
+  const sl=Math.ceil((TMAX-timerMs)/1000);
+  const tm=Math.floor(sl/60),ts=sl%60;
+  const C=2*Math.PI*44;
+
+  const bgCol=flash==="earn"?"#0a1a0a":flash==="buy"?"#0a1020":(flash==="lose"||flash==="error")?"#1a0a0a":"#0c0c10";
+  const TABS=[{k:"today",l:"Zadania",i:"✅"},{k:"penalties",l:"Straty",i:"⚠️"},{k:"shop",l:"Sklep",i:"🛒"},{k:"history",l:"Historia",i:"📋"}];
+
+  return(
+    <div style={{minHeight:"100vh",background:bgCol,transition:"background .3s",paddingBottom:20}}>
+
+      {/* Level-up overlay */}
+      {lvlUp&&(
+        <div className="levelup-overlay">
+          <div style={{fontSize:64}}>{lvlUp.emoji}</div>
+          <div style={{fontSize:10,letterSpacing:4,color:"#888",textTransform:"uppercase"}}>Nowy poziom!</div>
+          <div style={{fontSize:28,fontWeight:"bold",color:lvlUp.color}}>{lvlUp.name}</div>
+          <div style={{fontSize:13,color:"#666"}}>Osiągnięto {lvlUp.min}+ punktów</div>
+        </div>
+      )}
+
+      <div id="root" style={{paddingTop:20,paddingLeft:18,paddingRight:18}}>
+
+        {/* Header */}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+          <div>
+            <div style={{fontSize:10,letterSpacing:4,color:"#444",textTransform:"uppercase"}}>System punktów</div>
+            <div style={{fontSize:20,fontWeight:"bold",lineHeight:1.2}}>Samodyscyplina</div>
+          </div>
+          <div style={{textAlign:"right"}}>
+            <div style={{fontSize:10,letterSpacing:3,color:"#444",textTransform:"uppercase"}}>Saldo</div>
+            <div style={{fontSize:44,fontWeight:"bold",lineHeight:1,color:pts>0?"#d4a853":"#333",transition:"color .3s"}}>{pts}</div>
+            <div style={{fontSize:10,color:"#3a3a45"}}>punktów</div>
+          </div>
+        </div>
+
+        {/* Level bar */}
+        <div style={{background:"#16161c",borderRadius:14,padding:"12px 14px",marginTop:12}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              <span style={{fontSize:22}}>{curLvl.emoji}</span>
+              <div>
+                <div style={{fontWeight:"bold",fontSize:14,color:curLvl.color}}>{curLvl.name}</div>
+                <div style={{fontSize:10,color:"#444"}}>Łącznie: {total} pkt</div>
+              </div>
+            </div>
+            {nxtLvl&&(
+              <div style={{textAlign:"right"}}>
+                <div style={{fontSize:10,color:"#444"}}>Następny</div>
+                <div style={{fontSize:12,color:"#666"}}>{nxtLvl.emoji} {nxtLvl.name}</div>
+                <div style={{fontSize:10,color:"#444"}}>{nxtLvl.min-total} pkt</div>
+              </div>
+            )}
+          </div>
+          <div className="level-bar-wrap">
+            <div className="level-bar-fill" style={{width:`${Math.round(lvlProg*100)}%`,background:`linear-gradient(90deg,${curLvl.color}88,${curLvl.color})`}}/>
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",marginTop:4}}>
+            <div style={{fontSize:10,color:"#333"}}>{curLvl.min}</div>
+            {nxtLvl&&<div style={{fontSize:10,color:"#333"}}>{nxtLvl.min}</div>}
+          </div>
+        </div>
+
+        {/* Flash */}
+        <div className="flash-msg">
+          {flash==="earn"&&<span style={{color:"#5d5"}}>🎉 Zdobyto punkty!</span>}
+          {flash==="lose"&&<span style={{color:"#e55"}}>😬 Utracono punkty</span>}
+          {flash==="buy"&&<span style={{color:"#5af"}}>✨ Nagroda odebrana!</span>}
+          {flash==="error"&&<span style={{color:"#e44",fontSize:12}}>Za mało punktów!</span>}
+        </div>
+
+        {/* Timer */}
+        {timerTask&&(
+          <div style={{background:"#16161c",borderRadius:16,padding:"14px 16px",marginBottom:10,border:"1px solid #d4a85355"}}>
+            <div style={{fontSize:10,color:"#888",letterSpacing:2,textTransform:"uppercase",textAlign:"center",marginBottom:10}}>Timer: {timerTask.name}</div>
+            <div style={{display:"flex",alignItems:"center",gap:14}}>
+              <div style={{position:"relative",width:96,height:96,flexShrink:0}}>
+                <svg width="96" height="96" style={{transform:"rotate(-90deg)"}}>
+                  <circle cx="48" cy="48" r="44" fill="none" stroke="#1a1a22" strokeWidth="8"/>
+                  <circle cx="48" cy="48" r="44" fill="none" stroke="#d4a853" strokeWidth="8"
+                    strokeDasharray={C} strokeDashoffset={C*(1-timerProg)} strokeLinecap="round"/>
+                </svg>
+                <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                  <div style={{fontSize:22,fontWeight:"bold"}}>{tm}:{String(ts).padStart(2,"0")}</div>
+                </div>
+              </div>
+              <div style={{flex:1,display:"flex",flexDirection:"column",gap:8}}>
+                <button onClick={()=>setTimerOn(r=>!r)} style={{padding:"11px",border:"none",borderRadius:10,background:timerOn?"#2a2a35":"#d4a853",color:timerOn?"#888":"#0c0c10",fontWeight:"bold",fontSize:15,cursor:"pointer"}}>
+                  {timerOn?"⏸ Pauza":timerMs>0?"▶ Wznów":"▶ Start"}
+                </button>
+                <button onClick={()=>{setTimerTask(null);setTimerOn(false);setTimerMs(0);}} style={{padding:"8px",border:"1px solid #2a2a35",borderRadius:10,background:"transparent",color:"#555",fontSize:12,cursor:"pointer"}}>
+                  ✕ Anuluj
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Tabs */}
+        <div className="tab-bar" style={{marginBottom:14}}>
+          {TABS.map(t=>(
+            <button key={t.k} className="tab-btn"
+              style={{background:tab===t.k?"#d4a853":"transparent",color:tab===t.k?"#0c0c10":"#555",fontWeight:tab===t.k?"bold":"normal"}}
+              onClick={()=>setTab(t.k)}>
+              <span className="icon">{t.i}</span><span>{t.l}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* ZADANIA */}
+        {tab==="today"&&(
+          <div>
+            <div className="section-label">Kliknij emoji · seria to dni pod rząd</div>
+            {tasks.map(task=>{
+              const s=streaks[task.id];
+              return <TaskRow key={task.id} item={task} streak={s?.count||0} color="#5c5" sign="+"
+                onAction={()=>handleTask(task)} onEdit={()=>openModal("task",task)} onDelete={()=>del("task",task.id)}/>;
+            })}
+            <button className="add-btn" onClick={()=>openModal("task")}>+ Dodaj zadanie</button>
+          </div>
+        )}
+
+        {/* STRATY */}
+        {tab==="penalties"&&(
+          <div>
+            <div className="section-label">Kliknij emoji aby odjąć punkty</div>
+            {pens.map(p=>(
+              <TaskRow key={p.id} item={p} streak={0} color="#e55" sign="-"
+                onAction={()=>handlePen(p)} onEdit={()=>openModal("penalty",p)} onDelete={()=>del("penalty",p.id)}/>
+            ))}
+            <button className="add-btn" onClick={()=>openModal("penalty")}>+ Dodaj karę</button>
+          </div>
+        )}
+
+        {/* SKLEP */}
+        {tab==="shop"&&(
+          <div>
+            <div className="section-label">Wydaj punkty na przyjemności</div>
+            {shop.map(item=>{
+              const can=pts>=item.cost;
+              return(
+                <div key={item.id} className="shop-row" style={{opacity:can?1:.55}}>
+                  <div style={{fontSize:26}}>{item.emoji}</div>
+                  <div style={{flex:1}}>
+                    <div style={{fontWeight:"bold",fontSize:14}}>{item.name}</div>
+                    <div className="progress-bar-bg">
+                      <div className="progress-bar-fill" style={{width:`${Math.min(100,(pts/item.cost)*100)}%`,background:can?"#d4a853":"#2a2a35"}}/>
+                    </div>
+                    <div style={{fontSize:11,color:"#444",marginTop:2}}>{Math.min(pts,item.cost)}/{item.cost} pkt</div>
+                  </div>
+                  <div style={{display:"flex",gap:5}}>
+                    <button disabled={!can} onClick={()=>handleBuy(item)}
+                      style={{padding:"8px 13px",border:"none",borderRadius:8,background:can?"#d4a853":"#1e1e26",color:can?"#0c0c10":"#333",fontWeight:"bold",fontSize:12,cursor:can?"pointer":"not-allowed"}}>
+                      Kup
+                    </button>
+                    <button className="edit-btn" onClick={()=>openModal("shop",item)}>✏️</button>
+                    <button className="del-btn" onClick={()=>del("shop",item.id)}>✕</button>
+                  </div>
+                </div>
+              );
+            })}
+            <button className="add-btn" onClick={()=>openModal("shop")}>+ Dodaj nagrodę</button>
+          </div>
+        )}
+
+        {/* HISTORIA */}
+        {tab==="history"&&(
+          <div>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+              <div className="section-label" style={{marginBottom:0}}>Historia</div>
+              {hist.length>0&&<button onClick={()=>setHist([])} style={{fontSize:11,color:"#444",background:"none",border:"none",cursor:"pointer"}}>Wyczyść</button>}
+            </div>
+            {hist.length===0
+              ?<div style={{textAlign:"center",color:"#2a2a35",padding:"50px 0",fontSize:14}}>Brak historii</div>
+              :hist.map((h,i)=>(
+                <div key={i} className="hist-row" style={{borderLeft:`3px solid ${h.type==="earn"?"#4a8":h.type==="buy"?"#48a":"#a44"}`}}>
+                  <div>
+                    <div style={{fontSize:13}}>{h.text}</div>
+                    <div style={{fontSize:10,color:"#3a3a45"}}>{h.date} {h.time}</div>
+                  </div>
+                  <div style={{fontWeight:"bold",color:h.pts>0?"#5c5":"#e55",fontSize:15,flexShrink:0}}>
+                    {h.pts>0?"+":""}{h.pts}
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        )}
+      </div>
+
+      {/* MODAL */}
+      {modal&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+          <div className="modal-box">
+            <div style={{fontWeight:"bold",fontSize:16,marginBottom:18}}>
+              {modal.editing?"Edytuj":"Dodaj"} {modal.type==="task"?"zadanie":modal.type==="penalty"?"karę":"nagrodę"}
+            </div>
+            <div style={{marginBottom:14}}>
+              <div style={{fontSize:11,color:"#555",marginBottom:6}}>Emoji</div>
+              <button onClick={()=>setEpick(e=>!e)} style={{fontSize:26,padding:"8px 14px",background:"#0c0c10",border:"1px solid #2a2a35",borderRadius:10,cursor:"pointer"}}>{form.emoji}</button>
+              {epick&&(
+                <div className="emoji-grid">
+                  {EMOJIS.map(e=>(
+                    <button key={e} className="emoji-btn" onClick={()=>{setForm(f=>({...f,emoji:e}));setEpick(false);}}
+                      style={{background:form.emoji===e?"#2a2a35":"transparent"}}>{e}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div style={{marginBottom:14}}>
+              <div style={{fontSize:11,color:"#555",marginBottom:6}}>Nazwa</div>
+              <input className="modal-input" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="np. Poranne ćwiczenia..."/>
+            </div>
+            <div style={{marginBottom:22}}>
+              <div style={{fontSize:11,color:"#555",marginBottom:6}}>{modal.type==="shop"?"Koszt (punkty)":"Punkty"}</div>
+              <input type="number" min="1" className="modal-input" value={form.points} onChange={e=>setForm(f=>({...f,points:e.target.value}))} placeholder="np. 2"/>
+            </div>
+            <div style={{display:"flex",gap:10}}>
+              <button onClick={saveModal} style={{flex:2,padding:"14px",border:"none",borderRadius:12,background:"#d4a853",color:"#0c0c10",fontWeight:"bold",fontSize:15,cursor:"pointer"}}>
+                {modal.editing?"Zapisz":"Dodaj"}
+              </button>
+              <button onClick={()=>setModal(null)} style={{flex:1,padding:"14px",border:"1px solid #2a2a35",borderRadius:12,background:"transparent",color:"#555",fontSize:14,cursor:"pointer"}}>
+                Anuluj
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+
+<script>
+// Service Worker dla PWA (offline support)
+if('serviceWorker' in navigator){
+  const swCode=`
+    const CACHE='dysc-v1';
+    self.addEventListener('install',e=>{self.skipWaiting();});
+    self.addEventListener('activate',e=>{self.clients.claim();});
+    self.addEventListener('fetch',e=>{
+      e.respondWith(
+        caches.open(CACHE).then(c=>
+          c.match(e.request).then(r=>r||fetch(e.request).then(res=>{c.put(e.request,res.clone());return res;}))
+        ).catch(()=>caches.match(e.request))
+      );
+    });
+  `;
+  const blob=new Blob([swCode],{type:'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+}
+</script>
+</body>
+</html>
